@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Крестики-нолики — HTML-игры</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="back" href="index.html">← Ко всем играм</a>
+  <h1>Крестики-нолики</h1>
+</header>
+<div class="hud">
+  <div class="stat"><span>Ты (X)</span><b id="sx">0</b></div>
+  <div class="stat"><span>ИИ (O)</span><b id="so">0</b></div>
+  <div class="stat"><span>Ничьи</span><b id="sd">0</b></div>
+</div>
+<div class="ttt" id="ttt"></div>
+<p class="msg" id="msg">Твой ход — ставь X</p>
+<div class="btns"><button class="btn" id="new">Новая партия</button></div>
+<script>
+const ttt = document.getElementById('ttt'), msg = document.getElementById('msg');
+const sx = document.getElementById('sx'), so = document.getElementById('so'), sd = document.getElementById('sd');
+let b, over, sc = {x:+(localStorage.getItem('ttt_x')||0), o:+(localStorage.getItem('ttt_o')||0), d:+(localStorage.getItem('ttt_d')||0)};
+function save(){ localStorage.setItem('ttt_x',sc.x); localStorage.setItem('ttt_o',sc.o); localStorage.setItem('ttt_d',sc.d);
+  sx.textContent = sc.x; so.textContent = sc.o; sd.textContent = sc.d; }
+const WINS = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+function newGame(){ b = Array(9).fill(''); over = false; msg.textContent = 'Твой ход — ставь X'; draw(); }
+function draw(){
+  ttt.innerHTML = '';
+  for (let i=0;i<9;i++){
+    const d = document.createElement('div');
+    d.className = 'cell ' + (b[i] === 'X' ? 'x' : b[i] === 'O' ? 'o' : '');
+    d.textContent = b[i];
+    d.onclick = () => play(i);
+    ttt.appendChild(d);
+  }
+}
+function win(p){ return WINS.some(w => w.every(i => b[i] === p)); }
+function play(i){
+  if (over || b[i]) return;
+  b[i] = 'X'; draw();
+  if (win('X')){ sc.x++; save(); over = true; msg.textContent = 'Ты победил!'; return; }
+  if (b.every(v => v)){ sc.d++; save(); over = true; msg.textContent = 'Ничья'; return; }
+  setTimeout(aiMove, 220);
+}
+function aiMove(){
+  if (over) return;
+  let mv = -1;
+  for (const p of ['O','X']){
+    for (let i=0;i<9;i++) if (!b[i]){ b[i] = p; const w = win(p); b[i] = ''; if (w){ mv = i; break; } }
+    if (mv !== -1) break;
+  }
+  if (mv === -1){
+    if (!b[4]) mv = 4;
+    else { const order = [0,2,6,8,1,3,5,7]; mv = order.find(i => !b[i]); }
+  }
+  if (mv === -1) return;
+  b[mv] = 'O'; draw();
+  if (win('O')){ sc.o++; save(); over = true; msg.textContent = 'ИИ победил — попробуй ещё'; return; }
+  if (b.every(v => v)){ sc.d++; save(); over = true; msg.textContent = 'Ничья'; return; }
+  msg.textContent = 'Твой ход — ставь X';
+}
+document.getElementById('new').onclick = newGame;
+newGame(); save();
+</script>
+</body>
+</html>
