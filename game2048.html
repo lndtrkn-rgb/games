@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2048 — HTML-игры</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="back" href="index.html">← Ко всем играм</a>
+  <h1>2048</h1>
+</header>
+<div class="hud">
+  <div class="stat"><span>Счёт</span><b id="score">0</b></div>
+  <div class="stat"><span>Рекорд</span><b id="best">0</b></div>
+</div>
+<div class="board" id="board"></div>
+<p class="msg" id="msg">Стрелки / WASD или свайп</p>
+<div class="btns"><button class="btn" id="new">Новая игра</button></div>
+<script>
+const N = 4, board = document.getElementById('board'), scoreEl = document.getElementById('score'), bestEl = document.getElementById('best'), msg = document.getElementById('msg');
+let grid, score, best = +(localStorage.getItem('g2048best') || 0);
+bestEl.textContent = best;
+const COLORS = {2:'#161e3a',4:'#26325c',8:'#5ee7ff',16:'#4fd1ff',32:'#7cffb2',64:'#b6ff7c',128:'#ffd76b',256:'#ffb86b',512:'#ff9b5e',1024:'#ff6bd6',2048:'#ff4fa3'};
+function start(){
+  grid = Array.from({length:N},()=>Array(N).fill(0));
+  score = 0; scoreEl.textContent = 0; msg.textContent = 'Стрелки / WASD или свайп';
+  addTile(); addTile(); render();
+}
+function addTile(){
+  const empty = [];
+  for (let r=0;r<N;r++) for (let c=0;c<N;c++) if (!grid[r][c]) empty.push([r,c]);
+  if (!empty.length) return;
+  const p = empty[Math.floor(Math.random()*empty.length)];
+  grid[p[0]][p[1]] = Math.random() < .9 ? 2 : 4;
+}
+function render(){
+  board.innerHTML = '';
+  for (let r=0;r<N;r++) for (let c=0;c<N;c++){
+    const v = grid[r][c], d = document.createElement('div');
+    d.className = 'tile'; d.textContent = v || '';
+    if (v){ d.style.background = COLORS[v] || '#ff4fa3'; d.style.color = v <= 4 ? '#e9edff' : '#08111f'; }
+    board.appendChild(d);
+  }
+}
+function slide(line){
+  const a = line.filter(v => v);
+  for (let i=0;i<a.length-1;i++) if (a[i] === a[i+1]){ a[i] *= 2; score += a[i]; a.splice(i+1,1); }
+  while (a.length < N) a.push(0);
+  return a;
+}
+function move(dir){
+  let moved = false;
+  for (let i=0;i<N;i++){
+    const line = [];
+    for (let j=0;j<N;j++) line.push(dir === 'left' ? grid[i][j] : dir === 'right' ? grid[i][N-1-j] : dir === 'up' ? grid[j][i] : grid[N-1-j][i]);
+    const res = slide(line);
+    for (let j=0;j<N;j++){
+      const v = res[j];
+      if (dir === 'left'){ if (grid[i][j] !== v) moved = true; grid[i][j] = v; }
+      if (dir === 'right'){ if (grid[i][N-1-j] !== v) moved = true; grid[i][N-1-j] = v; }
+      if (dir === 'up'){ if (grid[j][i] !== v) moved = true; grid[j][i] = v; }
+      if (dir === 'down'){ if (grid[N-1-j][i] !== v) moved = true; grid[N-1-j][i] = v; }
+    }
+  }
+  if (!moved) return;
+  addTile(); render();
+  scoreEl.textContent = score;
+  if (score > best){ best = score; localStorage.setItem('g2048best', best); bestEl.textContent = best; }
+  if (grid.some(r => r.includes(2048))) msg.textContent = 'Победа! Следующая партия?';
+  else if (!canMove()) msg.textContent = 'Ходов нет — игра окончена';
+}
+function canMove(){
+  for (let r=0;r<N;r++) for (let c=0;c<N;c++){
+    if (!grid[r][c]) return true;
+    if (c < N-1 && grid[r][c] === grid[r][c+1]) return true;
+    if (r < N-1 && grid[r][c] === grid[r+1][c]) return true;
+  }
+  return false;
+}
+const keys = {ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',a:'left',d:'right',w:'up',s:'down'};
+document.addEventListener('keydown', e => {
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (keys[k]){ e.preventDefault(); move(keys[k]); }
+});
+document.getElementById('new').onclick = start;
+let sx = null, sy = null;
+board.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, {passive:true});
+board.addEventListener('touchend', e => {
+  if (sx === null) return;
+  const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+  if (Math.abs(dx) > 24 || Math.abs(dy) > 24) move(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
+  sx = sy = null;
+});
+start();
+</script>
+</body>
+</html>
